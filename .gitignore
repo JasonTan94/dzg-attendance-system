@@ -1,0 +1,26 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Env — never commit real keys
+.env
+.env.local
+
+# macOS / editors
+.DS_Store
+*.pem
+.idea/
+.vscode/
+
+# Migration artifacts
+supabase/seed/output/

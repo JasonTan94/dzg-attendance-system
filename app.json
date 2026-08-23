@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "弟子規家親共修班",
+    "slug": "dzg-attendance-system",
+    "version": "0.1.0",
+    "orientation": "default",
+    "scheme": "dzg",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.dzg.attendance"
+    },
+    "android": {
+      "package": "org.dzg.attendance",
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
