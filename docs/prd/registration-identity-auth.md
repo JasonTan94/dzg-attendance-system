@@ -1,15 +1,15 @@
 # PRD: Registration, Identity & Authentication
 
-**Author:** Jason Tan  **Date:** 2026-09-06  **Status:** Draft
+**Author:** Jason Tan  **Date:** 2026-09-06  **Last updated:** 2026-09-16  **Status:** Review
 **Org:** 檳城淨宗學會 — 弟子規家親共修班
-**Related:** `DEVELOPMENT_PLAN.md`, migration `0007_identity_registration_progression.sql`
+**Related:** `DEVELOPMENT_PLAN.md`, migrations `0007_identity_registration_progression.sql`, `0008_age_gate_and_class_time.sql`, `0009_uniform_sizes.sql`
 **Source material:** paper form `2026年新生報名表格` (`~/Documents/Projects/DZG/form.png`), decisions from sessions 2026-08-30 → 2026-09-06
 
 ---
 
 ## 1. Summary (TL;DR)
 
-Replace the annual paper registration form and the "IC + default password" account model with an in-app system where **IC is the member identity** and **login is soft** (passkey / Apple / Google / OTP — no passwords). One account acts for an entire family. Every member re-registers each year through a form that **shows the system's suggested next class before the parent fills it in**; the parent may request a different class, and an admin confirms every placement. Target: the 2027 intake, which opens **Saturday 1 February 2027** (first Saturday of Feb).
+Replace the annual paper registration form and the "IC + default password" account model with an in-app system where **IC is the member identity** and **login is soft** (passkey / Apple / Google / OTP — no passwords). One account acts for an entire family. Every member re-registers each year through a form that **shows the system's suggested next class before the parent fills it in**; the parent may request a different class, and an admin confirms every placement. Target: the 2027 intake; first class is **Saturday 6 February 2027** (first Saturday of Feb), running Feb–Oct, every Saturday **3.15pm–5.45pm**.
 
 Why now: registration season runs Sept–Dec, so the registration surface is the only thing on the critical path for a February start.
 
@@ -50,7 +50,7 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 
 **地址 ADDRESS** — one shared address per family — **NEW**
 
-**孩子 (CHILDREN, 5 YEARS OLD & ABOVE)** — repeating rows, 5 printed:
+**孩子 (CHILDREN)** — repeating rows, 5 printed. (The printed form says "5 YEARS OLD & ABOVE"; the operative rule is **4 and above** — see Q1.)
 - 英文姓名 NAME
 - 中文姓名 CHINESE NAME
 - 新身份證號碼 I/C NO.
@@ -104,7 +104,7 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 - **Secondary:**
   - ≥ 40% of registering adults have enrolled a passkey or Apple/Google sign-in (i.e. will not need an OTP next year).
   - Admin confirms the full class-assignment board in < 1 working day using the suggestion view.
-- **Guardrail (must not regress):** OTP spend ≤ RM 100 for the year; zero incidents of a family member seeing another member's teaching duties or credentials.
+- **Guardrail (must not regress):** OTP spend ≤ RM 100 for the year (see Q9 — the current Firebase path risks ~RM 34 in a single burst evening); zero incidents of a family member seeing another member's teaching duties or credentials.
 
 ---
 
@@ -161,10 +161,15 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 - **FR-24** — 了凡班 requires a minimum of **2 years** before advancing.
 - **FR-25** — 啟志班 is terminal — auto-advance never moves a member out; admin decides.
 - **FR-26** — 平班 is terminal and **defaults to repeating**. A parent may instead choose to return to *any* 家長班, selected on the registration form.
-- **FR-27** — Minimum age for the entry class is stored as data and editable by admin without a deployment.
+- **FR-27** — Minimum age for the entry class is stored as data and editable by admin without a deployment. Current value: **4** (`min_age_years` on 孝二班, migration 0008).
+- **FR-29** — A member under the minimum age cannot be enrolled in any class, but may be **physically present in 愛班 with a parent** (stroller behind the class). This is presence, not enrolment: no assignment row, no attendance record, not on the roster. The form must say this rather than simply rejecting.
+- **FR-30** — Registration supports **draft save**. Rule 5 (不齊全之表格請恕作廢) gates only the `draft → submitted` transition; a family may save an incomplete form and return to it.
+- **FR-31** — Rule 7 (a child needs an attending parent) is waived once the child reaches `teen_solo_age_years` (data, default **13**), after which they may enrol alone.
+- **FR-32** — 衣服 size is chosen from a **fixed unisex list** (童裝 2/4/6/8/10/12, 成人 S/M/L/XL) held in `app_settings.uniform_sizes`, and is captured **per registration year** on `registrations.uniform_size` — not on the profile, since sizes change annually.
+- **FR-33** — Admin-entered (paper) registration must work for a family with **no phone number and no account**, and must never force an OTP.
 
 **Calendar**
-- **FR-28** — The 2027 year begins on the **first Saturday of February 2027 (6 Feb 2027)**. Saturday generation runs to end of October and is **dry-run by default**.
+- **FR-28** — The 2027 year begins on the **first Saturday of February 2027 (6 Feb 2027)** and runs to end of October (39 Saturdays generated). Class time **15:15–17:45**, held in `app_settings`. Saturday generation is **dry-run by default**.
 
 ### 7.2 Non-Functional
 
@@ -177,8 +182,10 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 - OTP spend ceiling: **RM 100/year** for ~300–800 messages.
 - Verified pricing (Sept 2026):
   - Twilio SMS to Malaysia — $0.3389/msg → ~RM 796/yr for 500. **Rejected.**
-  - Firebase Phone Auth — first 10 SMS/day free, $0.24 after; Blaze plan only. Free at average volume but the allowance is **per-day, not pooled** — a 40-OTP registration evening costs ~RM 34. Poor fit for bursty registration season.
-  - **Twilio WhatsApp authentication templates — $0.019/msg → ~RM 45/yr. Recommended.** No daily cliff; supported natively by Supabase phone auth (Twilio only).
+  - Twilio WhatsApp authentication templates — $0.019/msg → ~RM 45/yr. **Rejected for v1** — needs business verification with unknown lead time, and Jason wants plain phone OTP.
+  - **Firebase Phone Auth — chosen for v1.** First 10 SMS/day free, $0.24 after; Blaze plan (card on file). RM 0 at average volume (~1.4/day), but the allowance is **per-day, not pooled** — a 40-OTP registration evening costs ~RM 34.
+  - ⚠️ **Firebase is interim, not the answer.** Jason: RM 34 for one evening is too expensive. Malaysian bulk-SMS gateways price well below US-carrier rates — to be evaluated (Q9).
+- **Architectural requirement:** the OTP transport must sit behind **Supabase's custom SMS hook**. Do not hardcode Firebase anywhere in the auth flow — swapping providers must be a config change.
 - **MCMC rule, effective Sept 2024:** SMS to Malaysian numbers containing **URLs or phone numbers is blocked outright**. Messages require an `RM 0.00` header and brand name or they are truncated. Sender ID is overwritten with a random shortcode — the UI must warn users that the OTP arrives from an unknown number.
 
 **Accessibility (elderly-first)**
@@ -245,13 +252,19 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 
 - ~~**Q1 — Minimum age conflict.**~~ **RESOLVED (Jason, Sept 2026): minimum age is 4.** `min_age_years = 4` on 孝二班 via 0008. Under-4s cannot enrol in any class but may attend 愛班 alongside a parent as non-enrolled presence.
 - ~~**Q2 — Class time.**~~ **RESOLVED: 3.15pm–5.45pm** (15:15–17:45), stored in `app_settings` via 0008.
-- ~~**Q3 — 2027 dates.**~~ **PARTLY RESOLVED: the year shifts to Feb–Oct 2027** (first class 6 Feb 2027, 39 Saturdays already generated by 0007). ⚠️ Still needed: the exact **registration deadline** date for 2027 — 2026's was 30 Nov. (owner: Jason)
-- ~~**Q4 — 衣服 sizes.**~~ **RESOLVED: fixed list, unisex, ordered annually.** Adult S/M/L/XL plus child sizes. Stored as a `uniform_sizes` setting (data, not an enum, so sizes can be added without a migration); the order is per registration year, so the size lives on `registrations`, not `profiles`. ⚠️ Exact child size labels still needed (e.g. 2/4/6/8/10/12 vs XS/S/M).
+- ~~**Q3 — 2027 dates.**~~ **RESOLVED: the year shifts to Feb–Oct 2027** — first class 6 Feb 2027, 39 Saturdays generated by 0007. Deadline date tracked separately as Q10.
+- ~~**Q4 — 衣服 sizes.**~~ **RESOLVED: fixed list, unisex, ordered annually.** Adult S/M/L/XL plus child sizes. Stored as a `uniform_sizes` setting (data, not an enum, so sizes can be added without a migration); the order is per registration year, so the size lives on `registrations`, not `profiles`. Label set tracked as Q11.
 - ~~**Q5 — Parent attendance enforcement.**~~ **RESOLVED: Rule 7 stands and is intentional** — the point is that the whole family enrols and grows together. The only waiver is age: once a child is a teenager (`app_settings.teen_solo_age_years`, default 13) they may attend alone. Below that, no attending parent → no enrolment.
-- **Q9 — Cheaper local SMS provider.** Firebase Phone Auth's ~RM34 registration-night peak is unacceptable. Evaluate Malaysian bulk-SMS gateways on price, delivery rate to all 3 telcos, and MCMC compliance; wire via Supabase's custom SMS hook. (owner: Jason + me, before registration opens)
-- **Q6 — Production domain** for passkey relying-party ID. **Confirmed by Jason: yes, "passkey" here = the phone's own fingerprint/Face ID prompt.** That is exactly what a passkey is — the biometric unlocks a key held in the phone's secure element; the fingerprint itself never leaves the device and we never see it. The catch is unchanged: the key is bound to a **domain** (`rp_id`), so the production domain must be frozen before enrolment opens or every fingerprint login breaks. ⚠️ Still needed: the domain. (owner: Jason)
+- ~~**Q6 — What "passkey" means.**~~ **CONFIRMED by Jason: it is the phone's own fingerprint / Face ID prompt.** The biometric unlocks a key held in the device's secure element; the fingerprint never leaves the phone and the app never sees it. Remaining piece is the domain — see Q6 under Still open.
 - ~~**Q7 — WhatsApp Business onboarding.**~~ **RESOLVED: drop WhatsApp for v1; use phone-number OTP over SMS via Firebase Phone Auth.** WhatsApp was only ever a cost dodge, not a feature — Twilio SMS to Malaysia is ~RM796/yr at our volume, Twilio WhatsApp ~RM45/yr but needs business verification with unknown lead time. Firebase Phone Auth gives **10 free SMS/day** (Malaysia $0.24 after), and at ~1.4 OTP/day average that is **RM0**. Residual risk: the free tier is per-day, not pooled, so a registration-night rush of ~40 OTPs costs ~RM34 that evening. **Jason (Sept 2026): RM34 for one evening is too expensive — Firebase is the v1 default only because it ships fastest, NOT the final answer.** Local Malaysian SMS gateways (e.g. iSMS, OneWaySMS, MoceanAPI, Telekom/Maxis bulk-SMS resellers) advertise far lower per-SMS rates than the US-carrier pricing Firebase/Twilio charge. ACTION: price local providers before registration season opens and swap the OTP transport if cheaper. Supabase supports a custom SMS hook, so the provider is swappable without touching the auth flow — keep that seam clean and do not hardcode Firebase. Requires a Blaze plan (card on file). MCMC rules still apply: **no URLs or phone numbers inside the SMS body**, so OTP codes only, never magic links.
 - ~~**Q8 — Offline registration.**~~ **RESOLVED: paper forms continue in 2027; admin enters them into the app manually.** Admin-entered registration is a first-class path, not an afterthought — it must allow a registration with **no phone number and no account** on the family, and must not force OTP. Admin-created rows are attributed via `submitted_by` so paper vs self-serve stays auditable.
+
+### Still open
+
+- **Q6 — Production domain** for the passkey relying-party ID. ⚠️ Blocks passkey enrolment; freeze before anyone enrols. (owner: Jason)
+- **Q9 — Cheaper Malaysian SMS gateway.** Firebase's ~RM 34 burst-evening cost is unacceptable. Evaluate local gateways on price, delivery rate across all 3 telcos, and MCMC compliance; wire through Supabase's custom SMS hook. (owner: Jason + me, before registration opens)
+- **Q10 — 2027 registration deadline date.** 2026's was 30 Nov. (owner: Jason)
+- **Q11 — Child uniform size labels.** 0009 assumes numeric 童裝 2/4/6/8/10/12 — confirm against what the supplier actually stocks. (owner: Jason)
 
 ---
 
@@ -261,13 +274,13 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 - Impact: High · Likelihood: High
 - Mitigation: paper fallback stays for 2027; admin-entered forms are a first-class path, not an afterthought. Consider a staffed registration Saturday.
 
-**WhatsApp Business verification not approved in time**
-- Impact: High · Likelihood: Medium
-- Mitigation: Firebase Phone Auth as fallback (free at low daily volume); start Twilio onboarding immediately given unknown lead time.
-
 **Registration-night OTP burst blows the budget**
-- Impact: Low (RM 34 worst case observed) · Likelihood: Medium
-- Mitigation: WhatsApp pricing has no daily cliff; set a hard app-level send cap and a billing alert at RM 50.
+- Impact: Medium (~RM 34 per burst evening on Firebase) · Likelihood: Medium
+- Mitigation: keep the transport behind Supabase's custom SMS hook so a cheaper local gateway can be swapped in (Q9); set a hard app-level send cap and a billing alert at RM 50; encourage passkey/Google/Apple enrolment so returning members need no OTP at all.
+
+**Under-4 children turned away at the door**
+- Impact: Medium — a rejected family may not return · Likelihood: Medium
+- Mitigation: the form must present the 愛班 accompaniment option, not a bare rejection. Rule 8 excludes them from *enrolment*, not from the room.
 
 **IC collisions / missing ICs in the existing 614-member data**
 - Impact: High — IC is the identity key · Likelihood: Medium
@@ -289,11 +302,14 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 
 ## 12. Dependencies
 
-- **Supabase Auth** — passkeys (experimental, requires supabase-js ≥ 2.105.0), Apple/Google OAuth, phone OTP via Twilio (only provider supporting WhatsApp OTP).
-- **Twilio** — WhatsApp Business API; business verification + authentication-template approval required.
-- **Firebase Auth** — fallback OTP path; requires Blaze plan (card on file).
+- **Supabase Auth** — passkeys (experimental, requires supabase-js ≥ 2.105.0), Apple/Google OAuth, phone OTP via the custom SMS hook.
+- **Firebase Auth** — the v1 OTP transport; requires Blaze plan (card on file). To be replaced by a cheaper Malaysian gateway (Q9) — keep it behind the hook.
+- ~~Twilio WhatsApp~~ — dropped for v1.
 - **Apple Developer account** — Sign in with Apple, required on iOS.
 - **檳城鐘靈獨立中學** — venue; Saturday calendar depends on their availability.
 - **高明山 (016-440 9991)** — registration enquiries contact printed on the form; likely the human fallback in-app too.
 - **Existing member data** — 614 records must be IC-audited before registration opens.
-- **Migration `0007`** — already committed and passing 34 assertions; implements FR-1..5, FR-9, FR-11..13, FR-15..17, FR-22..28.
+- **Migration `0007`** — committed; implements FR-1..5, FR-9, FR-11..13, FR-15..17, FR-22..28.
+- **Migration `0008`** — committed; age gate = 4 (FR-27, FR-29), class time 15:15–17:45 (FR-28), `teen_solo_age_years` (FR-31).
+- **Migration `0009`** — committed; uniform sizes (FR-32).
+- **Test suite** — `supabase/tests/run.sh`, 49 assertions passing on real Postgres 16.
