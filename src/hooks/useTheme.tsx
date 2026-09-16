@@ -2,11 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { darkTheme, lightTheme, type Theme } from '@/theme';
+import { palettes, type Palette, type Mode } from '@/theme/tokens';
 
 const STORAGE_KEY = 'dzg-theme-mode';
 
 interface ThemeState {
   theme: Theme;
+  /** New design-system palette. Prefer this in new screens/primitives. */
+  palette: Palette;
+  mode: Mode;
   toggle: () => void;
 }
 
@@ -19,7 +23,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((saved) => {
       if (saved === 'light' || saved === 'dark') setMode(saved);
-      else setMode(system === 'dark' ? 'dark' : 'light');
+      else setMode('light'); // default to light (elderly audience)
     });
   }, []);
 
@@ -31,9 +35,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const theme = (mode ?? (system === 'dark' ? 'dark' : 'light')) === 'dark' ? darkTheme : lightTheme;
+  const resolvedMode: Mode = (mode ?? 'light') === 'dark' ? 'dark' : 'light';
+  const theme = resolvedMode === 'dark' ? darkTheme : lightTheme;
+  const palette = palettes[resolvedMode];
 
-  return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ theme, palette, mode: resolvedMode, toggle }}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeState {
