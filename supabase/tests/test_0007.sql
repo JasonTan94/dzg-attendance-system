@@ -310,7 +310,7 @@ begin
   select count(*)::text into v from classes where name = '孝二班';
   perform pg_temp.check('孝二班 exists', v, '1');
   select min_age_years::text into v from classes where name='孝二班';
-  perform pg_temp.check('孝二班 has a min age', v, '6');
+  perform pg_temp.check('孝二班 has a min age', v, '4');  -- set by 0008
   select string_agg(name, ' → ' order by path_order) into v
     from classes where category='孩子班' and path_order is not null;
   raise notice 'PASS  孩子班 ladder: %', v;

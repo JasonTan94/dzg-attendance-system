@@ -5,7 +5,7 @@
 
 ## 1. How the organization actually works (confirmed)
 
-- **Year cycle:** classes run **January → end of September**, every **Saturday 3:30–5:45pm**, all 14 classes simultaneously. ~30+ sessions/year. Some Saturdays skipped (venue events). Registration season Sept–Dec.
+- **Year cycle:** classes run **January → end of September**, every **Saturday 3:15–5:45pm**, all 14 classes simultaneously. ~30+ sessions/year. Some Saturdays skipped (venue events). Registration season Sept–Dec.
 - **Registration is admin-driven (for now):** members fill paper forms; admin enters everything into the DB after registration closes. Later phase: self-registration in-app.
 - **Accounts:** *every member* (including children) gets an account: **IC + default password**. A week before classes start, everyone is asked to log in, **verify their recorded info, and change the default password**. Phone+OTP later (+60 default country code) — note: phone numbers are NOT unique (kids use parents' numbers), so native phone auth can't be the identity; needs a custom OTP → "pick family member" flow. Deferred.
 - **Class assignment:** admin assigns every member to **exactly 1 class per year**. Auto-advance suggestions (parents' course path), admin confirms.

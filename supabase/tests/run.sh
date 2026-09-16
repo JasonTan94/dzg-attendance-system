@@ -29,6 +29,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$LAST" >/dev/null 2>/tmp/re.err \
   || { echo "NOT IDEMPOTENT: $(basename "$LAST")"; grep ERROR /tmp/re.err|head -3; exit 1; }
 echo "  idempotent re-run OK"
 
-psql -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE/test_0007.sql" 2>&1 \
+psql -v ON_ERROR_STOP=1 -d "$DB" -f "$HERE/test_0007.sql" -f "$HERE/test_0008.sql" 2>&1 \
   | grep -vE "^(SET|INSERT|CREATE|GRANT|DO|UPDATE|DELETE|Output format)" \
   | sed -E 's/^psql:[^ ]+ NOTICE:  //; s/^NOTICE:  //'

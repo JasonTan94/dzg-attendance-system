@@ -68,11 +68,11 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 1. 報名截止日期 — registration deadline (2026 form: 30 Nov 2025)
 2. 上課地點 — 檳城鐘靈獨立中學 classrooms and hall
 3. 全年課程為期九個月，從一月到九月 (9-month year, Jan–Sep)
-4. 上課時間: 每逢星期六，下午 **3.15pm–5.45pm** ⚠️ conflicts with `DEVELOPMENT_PLAN.md` which says 3:30–5:45pm — see Open Questions
+4. 上課時間: 每逢星期六，下午 **3.15pm–5.45pm** ✅ resolved — the form is authoritative; `DEVELOPMENT_PLAN.md` corrected. Stored as `app_settings.class_start_time`/`class_end_time` (0008).
 5. 所有資料須全部填寫，不齊全之表格請恕作廢 — **incomplete forms are void**
 6. Enquiries: 高明山 016-440 9991
 7. **所有家長必須與孩子全程同步學習** — "教兒教女先教自己". Parents attend 家長班 while children attend 學生班. **若家長無法陪同孩子出席課程，恕不被接受** — a child cannot enrol without an attending parent.
-8. 課程僅供幼一、小學、中學、大學及家長。**四歲或以下，恕不被接受** — under-5s not accepted.
+8. 課程僅供幼一、小學、中學、大學及家長。**未滿四歲，恕不被接受** — minimum enrolment age is **4** (`min_age_years = 4`, 0008). Under-4s may still be physically present in 愛班 with a parent (stroller at the back) — presence, not enrolment; no assignment row.
 9. 請確定孩子就讀的學校及班級 — school and grade must be confirmed.
 10. 開課日期 — first class date (2026 form: 17 Jan 2026)
 
@@ -208,8 +208,9 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 11. Admin reviews the board, confirms or changes each placement → assignment written, family notified.
 
 **Error / edge states**
-- Missing required field → inline block at the field, submission refused (mirrors 不齊全之表格請恕作廢).
-- Child registered with no attending parent → block with explanation of rule 7.
+- Missing required field → inline block at the field, **submission** refused (mirrors 不齊全之表格請恕作廢). Draft-save is always allowed: Rule 5 gates the `draft → submitted` transition only, never the save. Families can fill the form over several sittings and submit when complete.
+- Child under `teen_solo_age_years` registered with no attending parent → block with explanation of rule 7.
+- Child under 4 → block enrolment, but offer the 愛班 accompaniment note rather than a bare rejection.
 - IC already registered in another family → route to admin, do not merge automatically.
 - IC fails checksum/format → inline error with the expected format.
 - OTP not received → explain the shortcode/unknown-sender behaviour, offer resend and Google/Apple as alternatives.
@@ -242,11 +243,11 @@ Transcribed from `form.png` (2026 edition). Every field below must exist in the 
 
 ## 10. Open Questions
 
-- **Q1 — Minimum age conflict.** The paper form says **5 years old and above** and rejects 四歲或以下. Migration `0007` currently sets `min_age_years = 6` on 孝二班. One of these is wrong. Which? (owner: Jason — needed before any 2027 registration opens)
-- **Q2 — Class time.** Form says **3.15pm–5.45pm**; `DEVELOPMENT_PLAN.md` says 3:30–5:45pm. Which is correct? (owner: Jason)
+- ~~**Q1 — Minimum age conflict.**~~ **RESOLVED (Jason, Sept 2026): minimum age is 4.** `min_age_years = 4` on 孝二班 via 0008. Under-4s cannot enrol in any class but may attend 愛班 alongside a parent as non-enrolled presence.
+- ~~**Q2 — Class time.**~~ **RESOLVED: 3.15pm–5.45pm** (15:15–17:45), stored in `app_settings` via 0008.
 - **Q3 — 2027 dates.** First class is set to 6 Feb 2027. What is the **registration deadline** for 2027 (2026's was 30 Nov)? And does the 9-month Jan–Sep window shift to Feb–Oct? (owner: Jason)
 - **Q4 — 衣服 sizes.** Free text or a fixed size list (S/M/L/XL, child sizes)? Is it ordered once or annually? (owner: Jason)
-- **Q5 — Parent attendance enforcement.** Rule 7 says a child is not accepted without an attending parent. Is this ever waived (single parent working Saturdays, guardian instead of parent)? (owner: Jason)
+- ~~**Q5 — Parent attendance enforcement.**~~ **RESOLVED: Rule 7 stands and is intentional** — the point is that the whole family enrols and grows together. The only waiver is age: once a child is a teenager (`app_settings.teen_solo_age_years`, default 13) they may attend alone. Below that, no attending parent → no enrolment.
 - **Q6 — Production domain** for passkey relying-party ID. Must be fixed before passkey enrolment opens — changing it invalidates every passkey. (owner: Jason)
 - **Q7 — WhatsApp Business onboarding.** Twilio WhatsApp requires business verification and template approval; lead time unknown. Who owns the 檳城淨宗學會 business identity for this? (owner: Jason)
 - **Q8 — Registration on behalf of a family with no internet** — does the secretariat keep accepting paper forms in 2027, or is it app-only with an admin-staffed counter? (owner: Jason)
